@@ -1,0 +1,312 @@
+# Quire LaTeX snippets
+
+# Auto Environments #
+# Wishlist: automatically add split to equation
+snippet mk "inline math" wA
+$${1}$$0
+endsnippet
+
+snippet $ "inline math 2" wA
+$${1}$$0
+endsnippet
+
+snippet dm "display math" wA
+\begin{equation}
+    ${1}
+\end{equation}
+$0
+endsnippet
+
+
+snippet bn "begin_writing" wA
+\begin{${1}}
+    ${2}
+\end{${1}}$0
+endsnippet
+
+
+# Fonts #
+snippet mcal "mathcal" iAm
+\mathcal{${1:${VISUAL}}}$0
+endsnippet
+
+snippet mbb "mathbb" iAm
+\mathbb{${1:${VISUAL}}}$0
+endsnippet
+
+snippet msf "mathsf" iAm
+\mathsf{${1:${VISUAL}}}$0
+endsnippet
+
+
+# Dressings #
+snippet hat "hat" iAm
+\hat{${1:${VISUAL}}}$0
+endsnippet
+
+snippet tilde "tilde" iAm
+\tilde{${1:${VISUAL}}}$0
+endsnippet
+
+snippet bar "bar" iAm
+\bar{${1:${VISUAL}}}$0
+endsnippet
+
+snippet dot "dot" iAm
+\dot{${1:${VISUAL}}}$0
+endsnippet
+
+
+# Greek Letters #
+snippet ;a "alpha" iAm
+\alpha
+endsnippet
+
+snippet ;b "beta" iAm
+\beta
+endsnippet
+
+snippet ;g "gamma" iAm
+\gamma
+endsnippet
+
+snippet :G "Gamma" iAm
+\Gamma
+endsnippet
+
+snippet ;d "delta" iAm
+\delta
+endsnippet
+
+snippet :D "Delta" iAm
+\Delta
+endsnippet
+
+snippet ;e "varepsilon" iAm
+\varepsilon
+endsnippet
+
+snippet :E "epsilon" iAm
+\epsilon
+endsnippet
+
+snippet ;z "zeta" iAm
+\zeta
+endsnippet
+
+snippet ;h "eta" iAm
+\eta
+endsnippet
+
+snippet ;t "theta" iAm
+\theta
+endsnippet
+
+snippet :T "Theta" iAm
+\Theta
+endsnippet
+
+snippet ;i "iota" iAm
+\iota
+endsnippet
+
+snippet ;k "kappa" iAm
+\kappa
+endsnippet
+
+snippet ;l "lambda" iAm
+\lambda
+endsnippet
+
+snippet :L "Lambda" iAm
+\Lambda
+endsnippet
+
+snippet mu "mu" iAm
+\mu
+endsnippet
+
+snippet nu "nu" iAm
+\nu
+endsnippet
+
+snippet xi "xi" iAm
+\xi
+endsnippet
+
+snippet :X "Xi" iAm
+\Xi
+endsnippet
+
+snippet pi "pi" iAm
+\pi
+endsnippet
+
+snippet Pi "Pi" iAm
+\Pi
+endsnippet
+
+snippet ;r "rho" iAm
+\rho
+endsnippet
+
+snippet ;s "sigma" iAm
+\sigma
+endsnippet
+
+snippet :S "Sigma" iAm
+\Sigma
+endsnippet
+
+snippet tau "tau" iAm
+\tau
+endsnippet
+
+snippet ;u "upsilon" iAm
+\upsilon
+endsnippet
+
+snippet ;p "phi" iAm
+\phi
+endsnippet
+
+snippet :P "Phi" iAm
+\Phi
+endsnippet
+
+snippet ;v "varphi" iAm
+\varphi
+endsnippet
+
+snippet ;c "chi" iAm
+\chi
+endsnippet
+
+snippet psi "psi" iAm
+\psi
+endsnippet
+
+snippet Psi "Psi" iAm
+\Psi
+endsnippet
+
+snippet ;o "omega" iAm
+\omega
+endsnippet
+
+snippet :O "Omega" iAm
+\Omega
+endsnippet
+
+
+# Physics #
+snippet ket "ket" iAm
+\ket{${1}}$0
+endsnippet
+
+snippet bra "bra" iAm
+\bra{${1}}$0
+endsnippet
+
+snippet dyad "dyad" iAm
+\dyad{${1}}$0
+endsnippet
+
+snippet avg "expectation value" iAm
+\expval{${1}}$0
+endsnippet
+
+snippet vb "bold vector" iAm
+\vb{${1}}$0
+endsnippet
+
+snippet dag "dagger" iAm
+^{\dag}$0
+endsnippet
+
+priority 100
+snippet hbar "hbar" iAm
+\hbar
+endsnippet
+
+# Fractions #
+snippet // "fraction" iAm
+\frac{${1:${VISUAL}}}{${2}}$0
+endsnippet
+
+
+# Subscripts and superscripts #
+snippet _ "subscript" iAm
+_{${1:${VISUAL}}}$0
+endsnippet
+
+snippet ^ "superscript" iAm
+^{${1:${VISUAL}}}$0
+endsnippet
+
+snippet sr "square" iAm
+^{2}
+endsnippet
+
+# Math Commands #
+snippet sin "sine" iAm
+\sin
+endsnippet
+
+snippet cos "cosine" iAm
+\cos
+endsnippet
+
+snippet tan "tangent" iAm
+\tan
+endsnippet
+
+snippet sec "secant" iAm
+\sec
+endsnippet
+
+snippet csc "cosecant" iAm
+\csc
+endsnippet
+
+snippet cot "cotangent" iAm
+\cot
+endsnippet
+
+snippet arcsin "inverse sine" iAm
+\arcsin
+endsnippet
+
+snippet arccos "inverse cosine" iAm
+\arccos
+endsnippet
+
+snippet arctan "inverse tangent" iAm
+\arctan
+endsnippet
+
+snippet log "logarithm" iAm
+\log
+endsnippet
+
+snippet ln "natural log" iAm
+\ln
+endsnippet
+
+snippet exp "exponential" iAm
+\exp
+endsnippet
+
+snippet xx "times" iAm
+\times
+endsnippet
+
+
+# Misc #
+snippet ... "ldots" iAm
+\ldots
+endsnippet
+
+snippet pp "partial" iAm
+\partial
+endsnippet

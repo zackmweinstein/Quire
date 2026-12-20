@@ -1,0 +1,111 @@
+\documentclass[12pt]{article}
+\usepackage[letterpaper,margin=1.1in]{geometry}
+\usepackage{mathpazo,amsmath,physics,tikz}
+\definecolor{ink}{HTML}{9F482A}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+
+\begin{document}
+
+{\color{ink}\scshape Quantum mechanics \hfill Free evolution}
+
+{\LARGE\bfseries A Gaussian wave packet}
+
+How long does it take a free particle's wave packet to double in
+width? We can answer this question without solving the
+Schr\"odinger equation in position space.
+
+\section*{The initial state}
+Consider a particle of mass $m$ moving along a line. At $t=0$ we
+prepare a normalized state with mean momentum $p_0$,
+\begin{equation}
+    \psi(x,0) = \frac{1}{(2\pi\sigma^2)^{1/4}}
+    \exp\left(-\frac{x^2}{4\sigma^2} + \frac{i p_0 x}{\hbar}\right).
+    \label{eq:initial}
+\end{equation}
+The density is centered at the origin with variance $\sigma^2$.
+Applying the momentum operator to Eq.~\eqref{eq:initial} gives
+\begin{equation}
+    (\hat p-p_0)\psi = \frac{i\hbar x}{2\sigma^2}\,\psi.
+\end{equation}
+Taking the squared norm gives the momentum variance
+$(\Delta p)^2=\hbar^2/(4\sigma^2)$. The factor of $i$ makes
+$\expval{\hat x(\hat p-p_0)}$ purely imaginary, so the
+symmetrized position-momentum covariance vanishes,
+\begin{equation}
+    C_{xp} = \frac{1}{2}\expval{\hat x(\hat p-p_0)
+        + (\hat p-p_0)\hat x} = 0.
+    \label{eq:covariance}
+\end{equation}
+
+\section*{Motion of the center}
+For the free Hamiltonian $\hat H=\hat p^2/(2m)$ the Heisenberg
+equations integrate exactly,
+\begin{equation}
+    \begin{split}
+        \hat p(t) &= \hat p(0), \\
+        \hat x(t) &= \hat x(0) + \frac{t}{m}\hat p(0).
+    \end{split}
+    \label{eq:motion}
+\end{equation}
+Taking the expectation value, we find that the center follows
+the classical trajectory $\bar x(t)=p_0t/m$. A change in $p_0$
+simply translates the packet at any fixed time.
+
+\newpage
+{\color{ink}\scshape Quantum mechanics \hfill Free evolution}
+
+{\LARGE\bfseries Spreading in the moving frame}
+
+Subtract the mean from Eq.~\eqref{eq:motion}, square the result
+and take its expectation value. The cross term drops out by
+Eq.~\eqref{eq:covariance}, leaving
+\begin{equation}
+    \begin{split}
+        \sigma_x^2(t)
+            &= \sigma^2 + \frac{t^2}{m^2}(\Delta p)^2 \\
+            &= \sigma^2 \left[1+\left(\frac{t}{\tau}\right)^2\right],
+        \qquad \tau = \frac{2m\sigma^2}{\hbar}.
+    \end{split}
+    \label{eq:width}
+\end{equation}
+The packet doubles in width when $\sigma_x^2(t)=4\sigma^2$,
+which gives
+\begin{equation}
+    \color{ink}
+    t_{\mathrm{double}} = \sqrt{3}\,\tau
+        = \frac{2\sqrt{3}\,m\sigma^2}{\hbar}.
+\end{equation}
+
+Free evolution preserves the Gaussian form. In the moving frame
+$u=(x-\bar x)/\sigma$, the density at twice the original width
+is proportional to $\exp(-u^2/8)$.
+
+\begin{center}
+    \begin{tikzpicture}[x=0.92cm,y=3.1cm,font=\small]
+        \draw[gray] (-6,0) -- (6,0);
+        \foreach \u in {-6,-4,...,6}
+            \draw[gray] (\u,0) -- ++(0,-0.025)
+                node[below,black] {$\u$};
+        \node[below] at (0,-0.23) {$(x-\bar x)/\sigma$};
+        \draw[thick,domain=-6:6,samples=101]
+            plot (\x,{exp(-\x*\x/2)});
+        \draw[ink,very thick,domain=-6:6,samples=101]
+            plot (\x,{0.5*exp(-\x*\x/8)});
+        \draw[thick] (2.5,0.91) -- (3.3,0.91)
+            node[right] {$t=0$};
+        \draw[ink,very thick] (2.5,0.70) -- (3.3,0.70)
+            node[right] {$t=\sqrt{3}\,\tau$};
+    \end{tikzpicture}
+
+    {\small Density relative to the initial peak.
+    Both curves enclose the same area.}
+\end{center}
+
+\section*{Why narrower packets spread faster}
+At late times, Eq.~\eqref{eq:width} gives
+$\sigma_x(t)\simeq t\,\Delta p/m$. Halving the initial width
+doubles the spread of velocities and cuts the doubling time
+to a quarter of its original value.
+
+\end{document}
