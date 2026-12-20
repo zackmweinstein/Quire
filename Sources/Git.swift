@@ -40,7 +40,7 @@ private struct GitError: LocalizedError {
 /// includes stderr. Network operations use installed credentials, without a TTY.
 private enum Git {
     static func run(_ arguments: [String], in folder: URL, action: String? = nil,
-                    accepting: Set<Int32> = []) throws -> String {
+                    accepting: Set<Int32> = [], index: URL? = nil) throws -> String {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         task.currentDirectoryURL = folder
@@ -54,6 +54,7 @@ private enum Git {
         env["GIT_SSH_COMMAND"] = "/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=20"
         env["GIT_ALLOW_PROTOCOL"] = "https:ssh:file"
         env["GIT_EDITOR"] = "/usr/bin/false"
+        if let index { env["GIT_INDEX_FILE"] = index.path }
         task.environment = env
         task.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
@@ -122,7 +123,9 @@ struct GitChange {
     let generated: Bool
     fileprivate let code: String
     fileprivate let ignore: IgnoreUpdate?
-    fileprivate let version: WorkingVersion
+    fileprivate let version: WorkingVersion?
+    fileprivate var untrackFrom: String?
+    var stopsTracking: Bool { untrackFrom != nil }
     var updatesIgnore: Bool { ignore != nil }
 }
 
@@ -185,6 +188,10 @@ struct GitRepository: Equatable {
         ".lof", ".log", ".lot", ".nav", ".out", ".run.xml", ".snm", ".synctex", ".synctex.gz", ".toc", ".vrb"
     ]
 
+    private static func finderMetadata(_ path: String) -> Bool {
+        path == ".DS_Store" || path.hasSuffix("/.DS_Store")
+    }
+
     private func outputs(_ main: URL?) -> [String] {
         guard let main else { return [] }
         let source = main.standardizedFileURL.resolvingSymlinksInPath()
@@ -212,7 +219,8 @@ struct GitRepository: Equatable {
         let existing = try readIgnore()
         let text = String(decoding: existing ?? Data(), as: UTF8.self)
         let lines = Set(text.split(whereSeparator: \.isNewline).map(String.init))
-        var missing = Self.buildSuffixes.map { "*" + $0 }.filter { !lines.contains($0) }
+        let rules = [".DS_Store"] + Self.buildSuffixes.map { "*" + $0 }
+        var missing = rules.filter { !lines.contains($0) }
         for product in products {
             let escaped = product.map { "\\[]*?".contains($0) ? "\\" + String($0) : String($0) }.joined()
             if !lines.contains(escaped) && !lines.contains("/" + escaped) { missing.append("/" + escaped) }
@@ -231,11 +239,14 @@ struct GitRepository: Equatable {
         let raw = try Git.run(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all",
                                "--", scope.isEmpty ? "." : scope], in: root)
         var seen = Set<String>()
-        return try raw.split(separator: "\0").map { item in
+        return try raw.split(separator: "\0").compactMap { item in
             let code = String(item.prefix(2)), path = String(item.dropFirst(3))
             guard !code.contains("U"), code != "AA", code != "DD" else {
                 throw GitError("Resolve the merge conflicts in Terminal before committing.")
             }
+            // Even Select All must never stage Finder data. A staged deletion
+            // and its untracked local copy may appear as two rows here.
+            if Self.finderMetadata(path) { return nil }
             guard seen.insert(path).inserted else {
                 throw GitError("A file is both removed from the index and present on disk. Review it in Terminal.")
             }
@@ -256,7 +267,7 @@ struct GitRepository: Equatable {
         let ignored = try Git.run(["check-ignore", "--", ".gitignore"], in: project, accepting: [1])
         let ignore = deleted || !ignored.isEmpty ? nil : try proposedIgnore(products)
         if ignore != nil && !rows.contains(where: { $0.0 == ignorePath }) { rows.append((ignorePath, "")) }
-        return try rows.compactMap { path, code -> GitChange? in
+        var changes = try rows.compactMap { path, code -> GitChange? in
             let generated = Self.buildSuffixes.contains(where: path.hasSuffix) || products.contains(String(path.dropFirst(scope.count)))
             if generated && code == "??" { return nil }
             let update = path == ignorePath ? ignore : nil
@@ -267,7 +278,18 @@ struct GitRepository: Equatable {
             else { status = "Modified" }
             let version = try WorkingVersion(root.appendingPathComponent(path))
             return GitChange(path: path, status: status, generated: generated, code: code, ignore: update, version: version)
-        }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        }
+        // Include clean, previously committed files too. Only offer to remove
+        // their Git entries, never to commit their current contents.
+        let head = try Git.run(["rev-parse", "--verify", "--quiet", "HEAD"], in: root, accepting: [1])
+        if !head.isEmpty {
+            let paths = try Git.run(["ls-tree", "-rz", "--name-only", head, "--", scope.isEmpty ? "." : scope], in: root)
+            for path in paths.split(separator: "\0").map(String.init) where Self.finderMetadata(path) {
+                changes.append(GitChange(path: path, status: "Stop tracking", generated: false, code: "",
+                                         ignore: nil, version: nil, untrackFrom: head))
+            }
+        }
+        return changes.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
 
     func commit(_ changes: [GitChange], message: String) throws {
@@ -278,7 +300,15 @@ struct GitRepository: Equatable {
         try checkState()
         let rows = Dictionary(uniqueKeysWithValues: try status())
         let ignorePath = scope + ".gitignore"
-        for change in changes {
+        let removals = changes.filter(\.stopsTracking)
+        let files = changes.filter { !$0.stopsTracking }
+        if !removals.isEmpty {
+            let head = try Git.run(["rev-parse", "--verify", "HEAD"], in: root)
+            guard removals.allSatisfy({ $0.untrackFrom == head && $0.path.hasPrefix(scope) && Self.finderMetadata($0.path) }) else {
+                throw GitError("The repository changed during review. Check the current files and try again.")
+            }
+        }
+        for change in files {
             let current = rows[change.path]
             let pending = change.path == ignorePath && change.updatesIgnore && change.code.isEmpty
             guard current == change.code || (current == nil && pending),
@@ -292,6 +322,10 @@ struct GitRepository: Equatable {
             }
             try update.contents.write(to: ignoreFile, options: update.original == nil ? .withoutOverwriting : .atomic)
         }
+        if !removals.isEmpty {
+            try commitRemovingMetadata(files: files.map(\.path), removals: removals.map(\.path), message: message)
+            return
+        }
         // A deleted file already staged for deletion no longer matches 'add'.
         let stage = changes.filter { $0.code != "D " || $0.updatesIgnore }.map(\.path)
         if !stage.isEmpty {
@@ -302,12 +336,38 @@ struct GitRepository: Equatable {
                         in: root, action: "commit the selected files")
     }
 
+    // A path-limited commit reads from disk and would re-add a file after
+    // "rm --cached". Use a private index so Finder keeps its files and the
+    // user's other staged changes never enter the commit.
+    private func commitRemovingMetadata(files: [String], removals: [String], message: String) throws {
+        let fm = FileManager.default
+        let scratch = fm.temporaryDirectory.appendingPathComponent("QuireIndex-\(UUID())", isDirectory: true)
+        try fm.createDirectory(at: scratch, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: scratch) }
+        let index = scratch.appendingPathComponent("index")
+        _ = try Git.run(["read-tree", "HEAD"], in: root, index: index)
+        if !files.isEmpty {
+            _ = try Git.run(["add", "--all", "--"] + files, in: root, action: "stage these files", index: index)
+        }
+        _ = try Git.run(["update-index", "--force-remove", "--"] + removals, in: root, index: index)
+        _ = try Git.run(["commit", "-m", message], in: root, action: "commit the selected files", index: index)
+        do {
+            _ = try Git.run(["reset", "-q", "HEAD", "--"] + files + removals, in: root)
+        } catch {
+            throw GitError("The commit was saved locally. Check the staging area in Terminal before pushing.")
+        }
+    }
+
+    private func trackingCommit() throws -> String {
+        let shared = "refs/remotes/" + remote + "/" + target.dropFirst("refs/heads/".count)
+        return try Git.run(["rev-parse", "--verify", "--quiet", shared], in: root, accepting: [1])
+    }
+
     func hasUnpushedCommits() throws -> Bool {
         guard !branch.isEmpty, !remote.isEmpty else { return false }
-        let shared = "refs/remotes/" + remote + "/" + target.dropFirst("refs/heads/".count)
         let head = try Git.run(["rev-parse", "--verify", "--quiet", "HEAD"], in: root, accepting: [1])
         guard !head.isEmpty else { return false }
-        let tracking = try Git.run(["rev-parse", "--verify", "--quiet", shared], in: root, accepting: [1])
+        let tracking = try trackingCommit()
         guard !tracking.isEmpty else { return true }
         return try Git.run(["rev-list", "--count", tracking + ".." + head], in: root) != "0"
     }
@@ -324,6 +384,15 @@ struct GitRepository: Equatable {
 
     func push() throws {
         try checkState()
+        // Push Only and retries also send commits made outside Quire. A later
+        // deletion cannot remove metadata from an earlier unpublished commit.
+        let tracking = try trackingCommit()
+        let range = tracking.isEmpty ? "HEAD" : tracking + "..HEAD"
+        let paths = try Git.run(["log", "--format=", "--name-only", "-z", "--no-renames", "--root",
+                                 "--diff-merges=first-parent", "--diff-filter=AMT", range, "--"], in: root)
+        if paths.split(separator: "\0").contains(where: { Self.finderMetadata(String($0)) }) {
+            throw GitError("A pending commit contains .DS_Store data. Review the unpublished commits in Terminal before pushing. Your history is unchanged.")
+        }
         _ = try Git.run(["push", "--set-upstream", "--no-follow-tags", "--", remote, "HEAD:" + target],
                         in: root, action: "push your commits")
     }

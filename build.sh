@@ -11,6 +11,7 @@ res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res/Example"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/{Note.tex,APS.tex,latex.hsnips} "$res/"
+cp LICENSE "$res/"
 cp Resources/Example/WavePacket.tex "$res/Example/"
 echo "Compiling Quire…"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -O -whole-module-optimization \

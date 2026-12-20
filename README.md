@@ -4,7 +4,7 @@ A lightweight, native LaTeX editor for macOS. Write on the left, see the PDF on 
 
 **Quire was vibe-coded with GPT-6.3 Astra.**
 
-[**Download Quire 1.2 for Apple silicon**](https://github.com/zackmweinstein/Quire/releases/download/v1.2/Quire-1.2-macOS-arm64.zip) · [User guide](docs/guide.md) · [Keyboard shortcuts](docs/guide.md#shortcuts)
+[**Download Quire 1.2.1 for Apple silicon**](https://github.com/zackmweinstein/Quire/releases/download/v1.2.1/Quire-1.2.1-macOS-arm64.zip) · [User guide](docs/guide.md) · [Keyboard shortcuts](docs/guide.md#shortcuts)
 
 ![Quire showing a LaTeX manuscript on Gaussian wave packets alongside its typeset equations](docs/editor.png)
 
@@ -16,7 +16,7 @@ A lightweight, native LaTeX editor for macOS. Write on the left, see the PDF on 
 - **Build on save.** Use pdfLaTeX, XeLaTeX, or LuaLaTeX. The error log closes after a successful rebuild.
 - **Navigate with SyncTeX.** Jump between source and PDF, detach the preview, or pin another paper while you write.
 - **Organize projects.** Reorder tabs, restore sessions, and customize article and APS/REVTeX templates.
-- **Work with Git.** Clone, pull, review changes, commit, and push, including with Overleaf Git. Quire suggests ignore rules for build files.
+- **Work with Git.** Clone, pull, review changes, commit, and push, including with Overleaf Git. Quire keeps Finder metadata out of commits and suggests ignore rules for build files.
 
 ## Get started
 

@@ -66,7 +66,11 @@ final class GitUI {
     /// while leaving AppKit responsive. Git works entirely off the main thread.
     private func run<T>(_ title: String, task: @escaping () throws -> T,
                         done: @escaping (Result<T,Error>) -> Void) {
-        guard !busy, let window = app.mainWindow, window.attachedSheet == nil else { return }
+        guard !busy, let window = app.mainWindow else { return }
+        guard window.attachedSheet == nil else {
+            app.flash("Finish the open dialog and try again.", error: true)
+            return
+        }
         busy = true
         generation += 1
         updateButtons()
@@ -83,11 +87,15 @@ final class GitUI {
         indicator.startAnimation(nil)
         var result: Result<T,Error>?
         window.beginSheet(sheet) { [weak self] _ in
-            guard let self else { return }
-            self.busy = false
-            self.updateButtons()
-            if let result { done(result) }
-            self.detect()
+            // AppKit can still report this sheet as attached inside its completion
+            // handler. Finish dismissal before review, commit, or retry starts.
+            DispatchQueue.main.async { [weak self, result] in
+                guard let self else { return }
+                self.busy = false
+                self.updateButtons()
+                if let result { done(result) }
+                self.detect()
+            }
         }
         queue.async {
             let value = Result { try task() }
@@ -281,7 +289,9 @@ private final class CommitDialog: NSObject, NSTableViewDataSource, NSTableViewDe
             return alert.runModal() == .alertFirstButtonReturn ? .pushOnly : nil
         }
         alert.messageText = "Commit & Push"
-        alert.informativeText = target + "\nCommit the full contents of each selected file." +
+        let cleanup = changes.contains(where: \.stopsTracking) ?
+            "\n“Stop tracking” removes Finder metadata from Git and keeps local files." : ""
+        alert.informativeText = target + "\nCommit the full contents of each selected file." + cleanup +
             (pending ? "\nPush Only sends existing commits without committing these files." : "") + scope
         let height = CGFloat(min(7, changes.count)) * 28 + 4
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 424, height: height + 80))
@@ -344,8 +354,9 @@ private final class CommitDialog: NSObject, NSTableViewDataSource, NSTableViewDe
         button.font = .systemFont(ofSize: 12)
         button.lineBreakMode = .byTruncatingMiddle
         button.toolTip = item.path
-        let status = label(item.updatesIgnore ? "Add build rules" : item.status, 11, item.generated ? Ink.subtle : Ink.accent)
-        if item.updatesIgnore { status.toolTip = "Add missing LaTeX rules and the output PDF to .gitignore" }
+        let status = label(item.updatesIgnore ? "Add ignore rules" : item.status, 11, item.generated ? Ink.subtle : Ink.accent)
+        if item.updatesIgnore { status.toolTip = "Ignore Finder metadata, LaTeX build files and the output PDF" }
+        if item.stopsTracking { status.toolTip = "Remove this file from Git and keep it on this Mac" }
         let width = cell.bounds.width
         let right = min(115, ceil(status.frame.width)) + 6
         button.frame = NSRect(x: 8, y: 3, width: width - right - 20, height: 22)

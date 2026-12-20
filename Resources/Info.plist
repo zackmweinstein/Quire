@@ -5,8 +5,8 @@
 <key>CFBundleDisplayName</key><string>Quire</string>
 <key>CFBundleExecutable</key><string>Quire</string>
 <key>CFBundleIdentifier</key><string>local.quire.texeditor</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>1.2</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>1.2.1</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Quire</string>

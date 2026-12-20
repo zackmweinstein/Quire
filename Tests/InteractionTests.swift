@@ -1,5 +1,24 @@
 import AppKit
 
+/// A headless window often reports no attached sheet at all. Match the live
+/// Mac window, which detaches its progress sheet only after completion returns.
+private final class ProgressWindow: NSWindow {
+    private var panel: NSWindow?
+    private var completion: ((NSApplication.ModalResponse) -> Void)?
+    override var attachedSheet: NSWindow? { panel }
+    override func beginSheet(_ sheet: NSWindow, completionHandler handler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        precondition(panel == nil)
+        panel = sheet
+        completion = handler
+    }
+    override func endSheet(_ sheet: NSWindow) {
+        precondition(panel === sheet)
+        completion?(.OK)
+        panel = nil
+        completion = nil
+    }
+}
+
 /// Exercise the assembled editor, its overlay and the context-sensitive toolbar
 /// with an isolated local repository. No user project, network or defaults writes.
 @main @MainActor
@@ -10,6 +29,41 @@ struct InteractionTests {
             _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
         }
     }
+
+    static func confirmPush(_ q: Quire) {
+        let original = q.mainWindow
+        q.mainWindow = ProgressWindow()
+        defer { q.mainWindow = original }
+        func controls(_ view: NSView) -> [NSView] {
+            [view] + view.subviews.flatMap(controls)
+        }
+        var reviewed = false
+        let deadline = Date().addingTimeInterval(15)
+        func confirm() {
+            precondition(Date() < deadline, "Commit & Push dialog timed out")
+            guard let view = NSApp.modalWindow?.contentView else { return }
+            precondition(q.mainWindow.attachedSheet == nil, "Review opened inside the progress sheet completion")
+            let views = controls(view)
+            guard !reviewed,
+                  let field = views.compactMap({ $0 as? NSTextField }).first(where: { $0.placeholderString == "Commit message" }),
+                  let submit = views.compactMap({ $0 as? NSButton }).first(where: { $0.title == "Commit & Push" })
+            else { preconditionFailure("Unexpected dialog during Commit & Push") }
+            field.stringValue = "Local edit"
+            NotificationCenter.default.post(name:NSControl.textDidChangeNotification, object:field)
+            precondition(submit.isEnabled)
+            reviewed = true
+            submit.performClick(nil)
+        }
+        // NSAlert runs a nested modal loop. Exercise the real message field
+        // and button in that loop, including when no display is available.
+        let timer = Timer(timeInterval:0.05, repeats:true) { _ in MainActor.assumeIsolated { confirm() } }
+        RunLoop.main.add(timer, forMode:.modalPanel)
+        defer { timer.invalidate() }
+        q.gitPushButton.performClick(nil)
+        runLoop(15) { reviewed && !q.git.busy && q.logButton.title.contains("Pushed main to origin") }
+        precondition(reviewed && !q.git.busy && q.mainWindow.attachedSheet == nil)
+    }
+
     static func main() throws {
         _ = NSApplication.shared
         NSApp.appearance = NSAppearance(named:.darkAqua)
@@ -72,6 +126,17 @@ struct InteractionTests {
         q.gitPullButton.performClick(nil)
         runLoop(12) { !q.git.busy }
         precondition(main.editor.string == incoming && !main.dirty && q.mainWindow.attachedSheet == nil)
+        try git("config", "receive.denyCurrentBranch", "updateInstead")
+        for (key, value) in [("user.name","Test"), ("user.email","test@example.org"),
+                             ("commit.gpgsign","false"), ("core.hooksPath","/dev/null")] {
+            try git("-C", paper.path, "config", key, value)
+        }
+        let outgoing = incoming + "% Local edit\n"
+        try outgoing.write(to:main.url, atomically:true, encoding:.utf8)
+        confirmPush(q)
+        let received = try String(contentsOf:upstream.appendingPathComponent("main.tex"), encoding:.utf8)
+        precondition(received == outgoing, "Push did not update the local test remote")
+        print("Commit & Push passed — review after sheet dismissal and verified remote contents.")
         q.openFile(paper.appendingPathComponent("refs.bib"))
         let bib = q.current!
         bib.editor.insertText("\n@article{Ising25, author={E. Ising}, title={Ferromagnetism}, year={1925}}",

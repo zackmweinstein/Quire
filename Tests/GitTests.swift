@@ -37,6 +37,57 @@ struct GitTests {
         try git(folder, "config", "core.hooksPath", "/dev/null")
     }
 
+    static func finderMetadata() throws {
+        let repoDir = sandbox.appendingPathComponent("Finder test")
+        let remote = sandbox.appendingPathComponent("Finder remote.git")
+        try git(sandbox, "init", "-b", "main", repoDir.path)
+        try git(sandbox, "init", "--bare", "-b", "main", remote.path)
+        try configure(repoDir)
+        try git(repoDir, "remote", "add", "origin", remote.path)
+        let folder = repoDir.appendingPathComponent("figures")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let metadata = repoDir.appendingPathComponent(".DS_Store")
+        let nested = folder.appendingPathComponent(".DS_Store")
+        let paper = repoDir.appendingPathComponent("main.tex")
+        let staged = repoDir.appendingPathComponent("other.tex")
+        let rules = repoDir.appendingPathComponent(".gitignore")
+        for url in [metadata, nested, paper, staged] { try Data("original".utf8).write(to: url) }
+        let repo = try GitRepository.detect(in: repoDir)!
+        try check(!repo.prepareCommit(main: paper).contains { $0.path.hasSuffix(".DS_Store") })
+        try git(repoDir, "add", "-f", ".")
+        try git(repoDir, "commit", "-m", "Legacy project with Finder data")
+        // Even Push Only must protect against a pending commit made elsewhere.
+        shouldFail { try repo.push() }
+        try check(git(remote, "branch", "--list").isEmpty)
+        try git(repoDir, "push", "-u", "origin", "main")
+        try Data("local Finder changes".utf8).write(to: metadata)
+        try Data("selected".utf8).write(to: paper)
+        try Data("separately staged".utf8).write(to: staged)
+        try git(repoDir, "add", "other.tex")
+        try Data("unstaged draft".utf8).write(to: staged)
+        let changes = try repo.prepareCommit(main: paper)
+        try check(Set(changes.filter(\.stopsTracking).map(\.path)) == [".DS_Store", "figures/.DS_Store"])
+        try check(!fm.fileExists(atPath: rules.path))
+        try check(git(repoDir, "diff", "--cached", "--name-only") == "other.tex")
+        try repo.commit(changes.filter { $0.path != "other.tex" }, message: "Keep Finder files local")
+        try repo.push()
+        try check(git(remote, "ls-tree", "-r", "--name-only", "main") == ".gitignore\nmain.tex\nother.tex")
+        try check(git(remote, "show", "main:main.tex") == "selected")
+        try check(git(remote, "show", "main:other.tex") == "original")
+        try check(git(repoDir, "show", ":other.tex") == "separately staged")
+        try check(String(contentsOf: staged, encoding: .utf8) == "unstaged draft")
+        try check(String(contentsOf: metadata, encoding: .utf8) == "local Finder changes")
+        try check(String(contentsOf: nested, encoding: .utf8) == "original")
+        try check(git(repoDir, "check-ignore", "--", ".DS_Store", "figures/.DS_Store") == ".DS_Store\nfigures/.DS_Store")
+        try check(repo.prepareCommit(main: paper).map(\.path) == ["other.tex"])
+        try git(repoDir, "add", "-f", "figures/.DS_Store")
+        try check(repo.prepareCommit(main: paper).map(\.path) == ["other.tex"])
+        try git(repoDir, "commit", "--only", "-m", "External metadata", "--", "figures/.DS_Store")
+        shouldFail { try repo.push() }
+        try check(git(remote, "rev-parse", "main") == git(repoDir, "rev-parse", "HEAD^"))
+        print("Finder metadata passed — hidden files, untracking, staging isolation and push protection.")
+    }
+
     static func main() throws {
         try fm.createDirectory(at: sandbox, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: sandbox) }
@@ -170,5 +221,6 @@ struct GitTests {
         try check(!reopened.hasUnpushedCommits())
         try check(git(remote, "rev-parse", "HEAD") == retryID)
         print("Git first-time .gitignore and retry push without a second commit passed.")
+        try finderMetadata()
     }
 }

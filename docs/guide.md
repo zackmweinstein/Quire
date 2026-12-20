@@ -32,7 +32,9 @@ Quire uses the installed Git command and your configured credentials. For a priv
 2. **Push** opens **Commit & Push**. Review the destination, check the files to include, enter a message and confirm. Quire commits the full on-disk version of each chosen file. Other staged files remain staged. A push sends all pending commits on the branch.
 3. If a push fails after a successful commit, the commit remains local. Choose **Retry Push** or **Push Only** when ready. You do not need to commit the changes again.
 
-The review can include a proposed `.gitignore` update. Leave it selected to add missing LaTeX build patterns, the main PDF and its generated notes bibliography. For `paper.tex`, this covers `paper.pdf` and `paperNotes.bib` while leaving figure PDFs available. Existing rules are preserved. Canceling the review leaves the rules unchanged. Git continues tracking files that were already committed.
+Leave **Add ignore rules** selected to add missing LaTeX build patterns, the main PDF, its generated notes bibliography, and `.DS_Store` to `.gitignore`. For `paper.tex`, this covers `paper.pdf` and `paperNotes.bib` while leaving figure PDFs available. Existing rules are preserved. Canceling the review leaves the rules unchanged.
+
+Quire excludes new `.DS_Store` files even if you skip the ignore rules. If a project already tracks Finder metadata, leave **Stop tracking** selected to remove it from Git in your next commit while keeping it on your Mac. This preserves past commits. If an unpublished commit already contains new or modified Finder data, Quire stops before pushing and asks you to review the history in Terminal.
 
 ## Templates
 
