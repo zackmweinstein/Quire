@@ -1,5 +1,3 @@
-<img src="docs/quire.png" align="right" width="88" alt="Quire app icon">
-
 # Quire
 
 A lightweight, native LaTeX editor for macOS. Write on the left, see the PDF on the right, and jump between them in either direction.
