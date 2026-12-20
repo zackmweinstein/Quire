@@ -25,3 +25,7 @@ A lightweight, native LaTeX editor for macOS. Write on the left, see the PDF on 
 The download requires **macOS 14 or later on Apple silicon**. Install [MacTeX](https://www.tug.org/mactex/) to compile documents. Unzip Quire, move it to Applications, and open the included example. Press ⇧⌘J to find a source line in the PDF. ⌘-click the PDF to jump back.
 
 The app is locally signed and hasn’t been notarized by Apple. If macOS blocks it, you can [build from source](docs/guide.md#build-from-source).
+
+## License
+
+Quire is open source under the [MIT License](LICENSE).
